@@ -1,7 +1,5 @@
-# https://github.com/Homebrew/homebrew-bundle
+# https://docs.brew.sh/Brew-Bundle-and-Brewfile
 
-tap "homebrew/bundle"
-tap "homebrew/services"
 tap "aws/tap"
 tap "common-fate/granted"
 tap "fugue/regula"
@@ -105,6 +103,8 @@ brew "helm"
 cask "orbstack"
 
 # Browsers
+cask "zen"
+cask "safari-technology-preview"
 
 # Utilities - CLI
 brew "aria2"
@@ -143,6 +143,8 @@ cask "font-hack-nerd-font"
 cask "font-awesome-terminal-fonts"
 
 # AI tools
+cask "codex"
+cask "claude-code"
 
 # Cloud - AWS
 brew "aws-sam-cli"
