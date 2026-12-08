@@ -4,15 +4,27 @@ mac_installer_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 # shellcheck source=.installer/profile.sh
 source "$mac_installer_root/.installer/profile.sh"
 
-install_packages() (
-    set -o pipefail
+plan_packages() {
     resolve_profile "$mac_installer_root" || return
-    if [[ "${1:-}" == --dry-run ]]; then
-        profile_selection
-        return
-    fi
+    profile_selection
+}
+
+install_packages() {
+    _apply_homebrew_packages install || return
+    _use_brew_path
+}
+
+upgrade_packages() {
+    _apply_homebrew_packages upgrade
+}
+
+_apply_homebrew_packages() (
+    set -o pipefail
+    local action="$1"
+    resolve_profile "$mac_installer_root" || return
 
     local revision applied_revision formula temporary=
+    local bundle_options=()
     umask 077
     mkdir -p "$profile_state_dir" || return
     if ! mkdir "$profile_state_dir/homebrew.lock" 2>/dev/null; then
@@ -30,14 +42,16 @@ install_packages() (
     export DOTFILES_PROFILE="$selected_profile"
     export HOMEBREW_NO_INSTALL_CLEANUP=1
     _install_brew || return
-    if [[ "${1:-}" == --upgrade ]]; then
+    if [[ "$action" == upgrade ]]; then
+        unset HOMEBREW_BUNDLE_NO_UPGRADE
         brew update || return
-        brew bundle install "--file=$base_brewfile" || return
-        brew bundle install "--file=$profile_brewfile" || return
     else
-        brew bundle install --no-upgrade "--file=$base_brewfile" || return
-        brew bundle install --no-upgrade "--file=$profile_brewfile" || return
+        bundle_options+=(--no-upgrade)
     fi
+    local manifest
+    for manifest in "$base_brewfile" "$profile_brewfile"; do
+        brew bundle install "${bundle_options[@]}" "--file=$manifest" || return
+    done
     for formula in "$mac_installer_root"/brew_formula/*.rb; do
         [[ -f "$formula" ]] || continue
         brew install --formula "$formula" || return
@@ -74,8 +88,14 @@ _use_brew_path() {
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    if [[ $# -gt 1 ]]; then
+        printf 'Usage: install_mac.sh [--dry-run|--upgrade]\n' >&2
+        exit 2
+    fi
     case "${1:-}" in
-        ''|--dry-run|--upgrade) [[ $# -le 1 ]] || exit 2; install_packages "$@" ;;
+        '') install_packages ;;
+        --dry-run) plan_packages ;;
+        --upgrade) upgrade_packages ;;
         *) printf 'Usage: install_mac.sh [--dry-run|--upgrade]\n' >&2; exit 2 ;;
     esac
 fi

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -35,14 +36,40 @@ def test_install_given_full_dry_run_should_leave_home_untouched(
 ) -> None:
     home = tmp_path / faker.slug()
     home.mkdir()
+    binaries = tmp_path / "bin"
+    binaries.mkdir()
+    uuid = "11111111-2222-3333-4444-555555555555"
+    for name, output in (
+        ("uname", "Darwin"),
+        ("ioreg", f'    "IOPlatformUUID" = "{uuid}"'),
+    ):
+        executable = binaries / name
+        executable.write_text(f"#!/bin/sh\nprintf '%s\\n' '{output}'\n")
+        executable.chmod(0o755)
+    profile_map = tmp_path / "profile-map.tsv"
+    fingerprint = hashlib.sha256(uuid.encode()).hexdigest()
+    profile_map.write_text(f"{fingerprint}\texample\n")
+    profile_manifest = tmp_path / "example" / "Brewfile"
+    profile_manifest.parent.mkdir()
+    profile_manifest.write_text("# synthetic profile\n")
+    environment = ENVIRONMENT | {
+        "HOME": str(home),
+        "PATH": str(binaries) + os.pathsep + ENVIRONMENT["PATH"],
+        "DOTFILES_PROFILE_MAP": str(profile_map),
+        "DOTFILES_BREW_BASE": str(REPOSITORY / "Brewfile"),
+        "DOTFILES_BREW_PROFILES": str(tmp_path),
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+    }
     result = subprocess.run(
         [str(REPOSITORY / "install"), "--dry-run"],
-        env=ENVIRONMENT | {"HOME": str(home)},
+        env=environment,
         text=True,
         capture_output=True,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert list(home.iterdir()) == []
+    assert "profile\texample" in result.stdout.splitlines()
+    assert not (tmp_path / "state").exists()
     assert "install.conf.yaml" in result.stdout
     assert "install.skills.conf.yaml" in result.stdout
     assert "~/dev/my-skills" in result.stdout

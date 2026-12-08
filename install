@@ -12,7 +12,8 @@ BASEDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 source "${BASEDIR}/.installer/utils.sh"
 source "${BASEDIR}/.installer/git.sh"
-if [[ "$(uname)" == "Darwin" ]]; then
+host_os="$(uname -s)"
+if [[ "$host_os" == Darwin ]]; then
     source "${BASEDIR}/.installer/install_mac.sh"
 fi
 
@@ -135,36 +136,23 @@ configure_nvim() {
     nvim --headless +Lazy sync +qall!
 }
 
-main() {
-    local skills_only=false dry_run=false
-    local argument
-    local bootstrap_arguments=()
-    for argument in "$@"; do
-        case "$argument" in
-            --prepare-ai-configuration) prepare_ai_configuration; return ;;
-            --prepare-skills) prepare_skills; return ;;
-            --skills-only) skills_only=true ;;
-            --dry-run) dry_run=true ;;
-            *) bootstrap_arguments+=("$argument") ;;
-        esac
-    done
-    if [[ $dry_run == true ]]; then
-        if [[ $skills_only == false && "$(uname -s)" == Darwin ]]; then
-            install_packages --dry-run
-        fi
-        # A dry run must not fetch, configure credentials, or invoke package managers.
-        [[ -x "${BASEDIR}/dotbot/bin/dotbot" ]] || { echo 'Initialize the pinned dotbot submodule before --dry-run' >&2; return 1; }
-        if [[ $skills_only == false ]]; then
-            run_dotbot install.conf.yaml --dry-run
-        fi
-        run_dotbot install.skills.conf.yaml --dry-run
-        return
+plan_install() {
+    local scope="$1"
+    if [[ "$scope" == full && "$host_os" == Darwin ]]; then
+        plan_packages
     fi
+    [[ -x "${BASEDIR}/dotbot/bin/dotbot" ]] || { echo 'Initialize the pinned dotbot submodule before --dry-run' >&2; return 1; }
+    if [[ "$scope" == full ]]; then
+        run_dotbot install.conf.yaml --dry-run
+    fi
+    run_dotbot install.skills.conf.yaml --dry-run
+}
+
+initialize_dotbot() {
     git -C "${BASEDIR}" submodule update --init --recursive --checkout -- dotbot
-    if [[ $skills_only == true ]]; then
-        run_dotbot install.skills.conf.yaml
-        return
-    fi
+}
+
+apply_full_install() {
     echo "kornicameister/dotfiles"
 
     if ((EUID == 0)) && [[ -z ${CI:-} ]]; then
@@ -172,16 +160,47 @@ main() {
     fi
 
     install_packages
-    if [[ "$(uname -s)" == Darwin ]]; then
-        _use_brew_path
-    fi
     install_links
 
-    configure_git "${bootstrap_arguments[@]}"
+    configure_git "$@"
     run_dotbot install.skills.conf.yaml
     configure_nvim
 
     post_install
+}
+
+main() {
+    local scope=full action=apply
+    local git_arguments=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --prepare-ai-configuration) prepare_ai_configuration; return ;;
+            --prepare-skills) prepare_skills; return ;;
+            --skills-only) scope=skills ;;
+            --dry-run) action=plan ;;
+            --git-username|--git-password|--git-email|--gpg-fullname|--gpg-passphrase)
+                if [[ $# -lt 2 ]]; then
+                    printf 'Missing value for %s\n' "$1" >&2
+                    return 2
+                fi
+                git_arguments+=("$1" "$2")
+                shift
+                ;;
+            *) git_arguments+=("$1") ;;
+        esac
+        shift
+    done
+
+    if [[ "$action" == plan ]]; then
+        plan_install "$scope"
+        return
+    fi
+    initialize_dotbot
+    if [[ "$scope" == skills ]]; then
+        run_dotbot install.skills.conf.yaml
+        return
+    fi
+    apply_full_install "${git_arguments[@]}"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
