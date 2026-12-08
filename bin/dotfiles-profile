@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+entrypoint="${BASH_SOURCE[0]}"
+while [[ -L "$entrypoint" ]]; do
+    directory="$(cd "$(dirname "$entrypoint")" && pwd -P)"
+    entrypoint="$(readlink "$entrypoint")"
+    [[ "$entrypoint" == /* ]] || entrypoint="$directory/$entrypoint"
+done
+root="$(cd "$(dirname "$entrypoint")/.." && pwd -P)"
+# shellcheck source=.installer/profile.sh
+source "$root/.installer/profile.sh"
+
+usage() {
+    printf 'Usage: dotfiles-profile [fingerprint|plan|status|exec -- COMMAND [ARG...]]\n'
+}
+
+case "${1:-}" in
+    --help|-h) usage ;;
+    fingerprint) [[ $# == 1 ]] || { usage >&2; exit 2; }; workstation_fingerprint ;;
+    '') resolve_profile "$root"; printf '%s\n' "$selected_profile" ;;
+    plan|status)
+        [[ $# == 1 ]] || { usage >&2; exit 2; }
+        resolve_profile "$root"
+        if [[ "$1" == plan ]]; then profile_selection; else profile_status; fi
+        ;;
+    exec)
+        [[ $# -ge 3 && "$2" == -- ]] || { usage >&2; exit 2; }
+        shift 2
+        resolve_profile "$root"
+        export DOTFILES_PROFILE="$selected_profile"
+        exec "$@"
+        ;;
+    *) usage >&2; exit 2 ;;
+esac

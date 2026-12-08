@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)}"
+fixture="$(mktemp -d)"
+trap 'rm -rf "$fixture"' EXIT
+cd "$fixture"
+export HOME="$fixture/home" XDG_CONFIG_HOME="$fixture/config with spaces" XDG_STATE_HOME="$fixture/state"
+export DOTFILES_BREW_BASE="$fixture/shared Brewfile" BREW_CALLS="$fixture/brew.calls"
+export PATH="$fixture/bin:$PATH"
+mkdir -p "$fixture/bin" "$HOME" "$XDG_CONFIG_HOME/dotfiles/profiles/"{alpha,beta}
+profile_config="$XDG_CONFIG_HOME/dotfiles"
+alpha="$profile_config/profiles/alpha/Brewfile"
+beta="$profile_config/profiles/beta/Brewfile"
+printf '# shared synthetic manifest\n' > "$DOTFILES_BREW_BASE"
+printf '# alpha synthetic manifest\n' > "$alpha"
+printf '# beta synthetic manifest\n' > "$beta"
+
+cat > "$fixture/bin/ioreg" <<'STUB'
+#!/usr/bin/env bash
+printf '    "IOPlatformUUID" = "%s"\n' "$TEST_UUID"
+STUB
+cat > "$fixture/bin/brew" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\t%s\t%s\t%s\n' "${DOTFILES_PROFILE:-}" "$1" "$2" "${4:-${3:-}}" >> "$BREW_CALLS"
+[[ -z "${FAIL_MANIFEST:-}" || "${4:-}" != "$FAIL_MANIFEST" ]]
+STUB
+cat > "$fixture/bin/uname" <<'STUB'
+#!/usr/bin/env bash
+printf 'Darwin\n'
+STUB
+chmod +x "$fixture/bin/"*
+first=11111111-2222-3333-4444-555555555555
+second=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
+fingerprint() { printf '%s' "$1" | tr '[:lower:]' '[:upper:]' | shasum -a 256 | cut -d ' ' -f 1; }
+printf '%s\talpha\n%s\tbeta\n' "$(fingerprint "$first")" "$(fingerprint "$second")" > "$profile_config/profile-map.tsv"
+
+assert_equal() {
+    if [[ "$1" != "$2" ]]; then
+        printf 'Expected [%s], got [%s]\n' "$1" "$2" >&2
+        exit 1
+    fi
+}
+
+export TEST_UUID="$first"
+assert_equal alpha "$("$root/bin/dotfiles-profile")"
+assert_equal alpha "$("$root/bin/dotfiles-profile" exec -- sh -c 'printf "%s" "$DOTFILES_PROFILE"')"
+"$root/.installer/install_mac.sh" --dry-run > "$fixture/plan"
+grep -Fx $'profile\talpha' "$fixture/plan"
+grep -Fx "$(printf 'profile_brewfile\t%s' "$alpha")" "$fixture/plan"
+[[ ! -e "$BREW_CALLS" && ! -e "$XDG_STATE_HOME" ]]
+
+"$root/.installer/install_mac.sh"
+first_status="$("$root/bin/dotfiles-profile" status)"
+printf '%s\n' "$first_status" | grep -Ex $'last_success_revision\t[0-9a-f]{64}'
+printf '%s\n' "$first_status" | grep -Fx $'last_success_profile\talpha'
+assert_equal "$(printf 'alpha\tbundle\tinstall\t--file=%s\nalpha\tbundle\tinstall\t--file=%s' "$DOTFILES_BREW_BASE" "$alpha")" "$(head -n 2 "$BREW_CALLS")"
+
+export TEST_UUID="$second"
+assert_equal beta "$("$root/bin/dotfiles-profile")"
+if FAIL_MANIFEST="--file=$beta" "$root/.installer/install_mac.sh"; then
+    echo 'Expected failed bundle to fail the Homebrew step' >&2
+    exit 1
+fi
+printf '%s\n' "$("$root/bin/dotfiles-profile" status)" | grep -Fx $'last_success_profile\talpha'
+"$root/.installer/install_mac.sh"
+second_status="$("$root/bin/dotfiles-profile" status)"
+printf '%s\n' "$second_status" | grep -Fx $'last_success_profile\tbeta'
+[[ "$(printf '%s\n' "$first_status" | tail -n 1)" != "$(printf '%s\n' "$second_status" | tail -n 1)" ]]
+if grep -E $'\t(cleanup|uninstall|upgrade)\t' "$BREW_CALLS"; then
+    echo "Expected profile apply to preserve previous packages" >&2
+    exit 1
+fi
+
+calls="$(cat "$BREW_CALLS")"
+missing="$beta"
+mv "$missing" "$fixture/missing"
+if "$root/.installer/install_mac.sh" > "$fixture/error" 2>&1; then
+    echo 'Expected missing profile manifest to stop the installer' >&2
+    exit 1
+fi
+grep -F 'Profile Brewfile' "$fixture/error"
+mv "$fixture/missing" "$missing"
+export TEST_UUID=99999999-8888-7777-6666-555555555555
+if "$root/.installer/install_mac.sh" > "$fixture/error" 2>&1; then
+    echo 'Expected unregistered workstation to stop the installer' >&2
+    exit 1
+fi
+grep -F 'Unregistered workstation' "$fixture/error"
+assert_equal "$calls" "$(cat "$BREW_CALLS")"
