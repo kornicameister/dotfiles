@@ -175,7 +175,7 @@ brew "pgcli"
 brew "httpd"
 
 # Other tools
-brew "mike-engel/jwt-cli/jwt-cli", args: ["HEAD"]
+brew "jwt-cli"
 brew "graphviz"
 
 brew "the_silver_searcher"
