@@ -8,6 +8,7 @@ on:
       - .installer/profile.sh
       - bin/dotfiles-profile
       - install
+      - README.md
       - tests/test_workstation_profiles.sh
 
 permissions:

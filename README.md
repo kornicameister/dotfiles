@@ -39,6 +39,39 @@ Run the [install](./install) script to set up the environment. The script handle
 - Setting up Neovim
 - Installing Python tools via uv
 
+## Workstation Homebrew profiles
+
+Every Mac selects one profile. The installer applies the shared [Brewfile](./Brewfile) first, then the selected profile Brewfile. Switching profiles adds the new selection and keeps packages already installed.
+
+Store the mapping and profile Brewfiles outside the public checkout. This example uses the synthetic profile name `example`. Run the following on each Mac, using its chosen profile name.
+
+```bash
+profile_config="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles"
+profile=example
+umask 077
+mkdir -p "$profile_config/profiles/$profile"
+fingerprint="$(./bin/dotfiles-profile fingerprint)" &&
+  printf '%s\t%s\n' "$fingerprint" "$profile" >> "$profile_config/profile-map.tsv"
+
+# Populate this file with the packages for the selected workstation profile.
+touch "$profile_config/profiles/$profile/Brewfile"
+./bin/dotfiles-profile plan
+./bin/dotfiles-profile status
+./bin/dotfiles-profile exec -- sh -c 'printf "%s\n" "$DOTFILES_PROFILE"'
+```
+
+The mapping uses one lowercase SHA-256 fingerprint and profile name per line, separated by a tab. Edit an existing row when reassigning a Mac. The map, machine fingerprints and profile package selections belong in local files or a private repository.
+
+Use absolute paths to load files from a different local checkout or directory.
+
+| Variable | Override |
+| --- | --- |
+| `DOTFILES_PROFILE_MAP` | Path to the mapping file |
+| `DOTFILES_BREW_BASE` | Path to the shared Brewfile |
+| `DOTFILES_BREW_PROFILES` | Directory containing `<profile>/Brewfile` for each profile |
+
+Run `./install --dry-run` to preview the full installer, or `./bin/dotfiles-profile plan` to inspect the Homebrew selection without preparing Dotbot. To apply only Homebrew, run `./.installer/install_mac.sh`. Status reports the selected profile and the last successful profile and revision. The revision is derived from the profile name and both manifest contents. A failed apply preserves the previous record in `${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/homebrew.tsv`. Correct the error and rerun the same command.
+
 ## Structure
 
 ```

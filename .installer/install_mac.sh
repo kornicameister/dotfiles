@@ -22,6 +22,10 @@ install_packages() (
     trap '[[ -z "$temporary" ]] || rm -f "$temporary"; rmdir "$profile_state_dir/homebrew.lock"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
+    if [[ -L "$profile_state_dir/homebrew.tsv" || ( -e "$profile_state_dir/homebrew.tsv" && ! -f "$profile_state_dir/homebrew.tsv" ) ]]; then
+        profile_error "Homebrew state must be a regular file at $profile_state_dir/homebrew.tsv."
+        return 1
+    fi
     revision="$(profile_revision)" || return
     export DOTFILES_PROFILE="$selected_profile"
     export HOMEBREW_NO_INSTALL_CLEANUP=1
