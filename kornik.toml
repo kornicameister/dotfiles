@@ -11,7 +11,7 @@ upgrade = [["./.installer/install_mac.sh", "--upgrade"]]
 
 [[components]]
 name = "files"
-sources = ["."]
+source = "file://."
 clean = ["."]
 directories = [
     { path = ".ssh", mode = 0o700 },
@@ -51,18 +51,20 @@ links = [
 
 [[components]]
 name = "fish"
-prepare = [["./.installer/kornik-component.sh", "fish-source"]]
-links = [{ source = "config/fish", target = ".config/fish", optional = true }]
+source = "git+https://github.com/kornicameister/dotfiles.fish.git#master"
+links = [{ source = ".", target = ".config/fish" }]
+verify = [["./.installer/kornik-component.sh", "fish-verify"]]
 
 [[components]]
 name = "neovim"
-prepare = [["./.installer/kornik-component.sh", "neovim-source"]]
+source = "git+https://github.com/kornicameister/nvim.git#master"
+verify = [["./.installer/kornik-component.sh", "neovim-verify"]]
 links = [
-    { source = "config/nvim", target = ".config/nvim", optional = true },
-    { source = "config/nvim/gitconfig-nvim-plugins", target = ".gitconfig-nvim-plugins", optional = true },
+    { source = ".", target = ".config/nvim" },
+    { source = "gitconfig-nvim-plugins", target = ".gitconfig-nvim-plugins", optional = true },
 ]
-apply = [["nvim", "--headless", "+Lazy! install", "+qa"]]
-upgrade = [["nvim", "--headless", "+Lazy! sync", "+qa"]]
+apply = [["./.installer/kornik-component.sh", "neovim-restore"]]
+upgrade = [["./.installer/kornik-component.sh", "neovim-restore"]]
 
 [[components]]
 name = "git"

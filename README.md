@@ -87,6 +87,10 @@ kornik --repo "$PWD" apply --component fish
 kornik --repo "$PWD" apply --component neovim
 ```
 
+Each component can declare its source directly. This checkout uses `file://.` for shared files and Git URIs for Fish and Neovim. Update the dotfiles checkout itself with Git.
+
+For Fish and Neovim, [kornik.lock.toml](./kornik.lock.toml) pins the source checkouts. `plan` shows their locations and reports link conflicts. `apply` checks out the pins. To update a source, run `sync --component fish` followed by `upgrade --component fish`, or use `neovim` for both commands. Sync fetches a candidate. Upgrade verifies it, requires a fast-forward from the current pin, and records the new SHA. Neovim restores plugins from the pinned source’s `lazy-lock.json`.
+
 `sync --component homebrew` fast-forwards the configured registry when the checkout is clean. Use `upgrade --component homebrew` to apply package updates from the current registry checkout. Kornik preflights links and reports an existing destination that is owned by another checkout or is a regular file. The legacy `./install` entry point remains available while the two installers are checked on fresh and existing systems.
 
 ## Structure
