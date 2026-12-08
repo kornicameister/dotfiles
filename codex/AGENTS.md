@@ -25,6 +25,13 @@ Before starting a task, check the skills available in the current environment. I
 Before drafting any text that another person will read under the user's name (Slack, chat, MR or Jira comments, email, replies), use the `write-as-me` skill. The text must sound like the user, with no AI filler or pathos.
 
 
+## Reports and artifacts
+
+When the user explicitly asks for a report or artifact, prepare the content and
+pass it to `generate-artifiact` for formatting, validation, and saving. Use
+Markdown for unqualified reports and a machine-readable format for reports for AI.
+Honor an explicit format, path, or recipient schema. Answer plain analysis requests in chat.
+
 ## Testing skill routing
 
 For writing or reviewing tests, start with `tester` when available. It owns shared

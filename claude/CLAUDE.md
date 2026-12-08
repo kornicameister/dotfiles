@@ -61,6 +61,13 @@ You MUST check available skills before responding. If a skill covers the topic, 
 - You MUST invoke `find-docs` when asked about any library, framework, SDK, or AWS service API
 - You MUST invoke `write-as-me` before drafting any text that a person other than me will read under my name (Slack, chat, MR/PR or Jira comments, email, replies) — it must sound like me, with no AI filler or pathos
 
+## Reports and artifacts
+
+When the user explicitly asks for a report or artifact, prepare the content and
+pass it to `generate-artifiact` for formatting, validation, and saving. Use
+Markdown for unqualified reports and a machine-readable format for reports for AI.
+Honor an explicit format, path, or recipient schema. Answer plain analysis requests in chat.
+
 ## Testing skill routing
 
 For writing or reviewing tests, start with `tester` when available. It owns shared
