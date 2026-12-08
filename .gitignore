@@ -18,3 +18,6 @@ __pycache__/
 .pytest_cache/
 !CLAUDE.md
 claude/claude.json
+
+# Local workstation identities and selected manifests.
+/profiles

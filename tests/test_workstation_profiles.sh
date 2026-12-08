@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)}"
-fixture="$(mktemp -d)"
+source_root="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)}"
+fixture="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$fixture"' EXIT
+root="$fixture/checkout"
+mkdir -p "$root/.installer" "$root/bin"
+cp -p "$source_root/.installer/"{profile.sh,install_mac.sh} "$root/.installer/"
+cp -p "$source_root/bin/dotfiles-profile" "$root/bin/"
 cd "$fixture"
 export HOME="$fixture/home" XDG_CONFIG_HOME="$fixture/config with spaces" XDG_STATE_HOME="$fixture/state"
 export DOTFILES_BREW_BASE="$fixture/shared Brewfile" BREW_CALLS="$fixture/brew.calls"
@@ -87,4 +91,50 @@ if "$root/.installer/install_mac.sh" > "$fixture/error" 2>&1; then
     exit 1
 fi
 grep -F 'Unregistered workstation' "$fixture/error"
+assert_equal "$calls" "$(cat "$BREW_CALLS")"
+
+export TEST_UUID="$first"
+cp "$DOTFILES_BREW_BASE" "$profile_config/Brewfile"
+env -u DOTFILES_BREW_BASE "$root/bin/dotfiles-profile" plan |
+    grep -Fx "$(printf 'base_brewfile\t%s' "$profile_config/Brewfile")"
+"$root/bin/dotfiles-profile" plan |
+    grep -Fx "$(printf 'base_brewfile\t%s' "$DOTFILES_BREW_BASE")"
+
+project="$fixture/second-checkout"
+mkdir -p "$project"
+cp -R "$root/.installer" "$root/bin" "$project"
+mkdir -p "$project/profiles/project-only"
+printf '%s\tproject-only\n' "$(fingerprint "$first")" > "$project/profiles/profile-map.tsv"
+printf '# checkout-local shared manifest\n' > "$project/profiles/Brewfile"
+printf '# checkout-local profile manifest\n' > "$project/profiles/project-only/Brewfile"
+assert_equal project-only "$(env -u DOTFILES_BREW_BASE "$project/bin/dotfiles-profile")"
+env -u DOTFILES_BREW_BASE "$project/bin/dotfiles-profile" plan |
+    grep -Fx "$(printf 'base_brewfile\t%s' "$project/profiles/Brewfile")"
+
+mv "$project/profiles/Brewfile" "$fixture/unavailable-base"
+if env -u DOTFILES_BREW_BASE "$project/.installer/install_mac.sh" > "$fixture/error" 2>&1; then
+    echo 'Expected missing shared manifest to stop the checkout-local installer' >&2
+    exit 1
+fi
+grep -F 'Base Brewfile is missing' "$fixture/error"
+assert_equal "$calls" "$(cat "$BREW_CALLS")"
+
+registry="$fixture/private registry"
+mkdir -p "$registry/common" "$registry/project-only"
+printf '# registry shared manifest\n' > "$registry/common/Brewfile"
+printf '# registry profile manifest\n' > "$registry/project-only/Brewfile"
+printf '%s\n' "$registry" > "$project/profiles/homebrew-registry"
+env -u DOTFILES_BREW_BASE "$project/bin/dotfiles-profile" plan > "$fixture/plan"
+grep -Fx "$(printf 'base_brewfile\t%s' "$registry/common/Brewfile")" "$fixture/plan"
+grep -Fx "$(printf 'profile_brewfile\t%s' "$registry/project-only/Brewfile")" "$fixture/plan"
+"$project/bin/dotfiles-profile" plan |
+    grep -Fx "$(printf 'base_brewfile\t%s' "$DOTFILES_BREW_BASE")"
+assert_equal "$calls" "$(cat "$BREW_CALLS")"
+
+printf 'relative/path\n' > "$project/profiles/homebrew-registry"
+if "$project/.installer/install_mac.sh" > "$fixture/error" 2>&1; then
+    echo 'Expected invalid registry path to stop apply' >&2
+    exit 1
+fi
+grep -F 'absolute path' "$fixture/error"
 assert_equal "$calls" "$(cat "$BREW_CALLS")"

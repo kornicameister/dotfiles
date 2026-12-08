@@ -23,7 +23,7 @@ _apply_homebrew_packages() (
     local action="$1"
     resolve_profile "$mac_installer_root" || return
 
-    local revision applied_revision formula temporary=
+    local revision applied_revision temporary=
     local bundle_options=()
     umask 077
     mkdir -p "$profile_state_dir" || return
@@ -51,10 +51,6 @@ _apply_homebrew_packages() (
     local manifest
     for manifest in "$base_brewfile" "$profile_brewfile"; do
         brew bundle install "${bundle_options[@]}" "--file=$manifest" || return
-    done
-    for formula in "$mac_installer_root"/brew_formula/*.rb; do
-        [[ -f "$formula" ]] || continue
-        brew install --formula "$formula" || return
     done
 
     applied_revision="$(profile_revision)" || return

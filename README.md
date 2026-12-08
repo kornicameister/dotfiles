@@ -8,7 +8,7 @@ macOS development environment configuration
 - Fish shell configuration (submodule)
 - Git configuration with delta integration
 - Custom binaries and utilities
-- Package management via [Homebrew Bundle](./Brewfile)
+- Package management via [Homebrew profiles](#workstation-homebrew-profiles)
 - Version managers:
   - asdf for Go, Java, Node, Ruby, and other runtimes
   - uv for Python versions and tools
@@ -41,20 +41,20 @@ Run the [install](./install) script to set up the environment. The script handle
 
 ## Workstation Homebrew profiles
 
-Every Mac selects one profile. The installer applies the shared [Brewfile](./Brewfile) first, then the selected profile Brewfile. Switching profiles adds the new selection and keeps packages already installed.
+Every Mac selects one profile. The installer applies the local shared Brewfile first, then the selected profile Brewfile. Switching profiles adds the new selection and keeps packages already installed.
 
-Store the mapping and profile Brewfiles outside the public checkout. This example uses the synthetic profile name `example`. Run the following on each Mac, using its chosen profile name.
+Keep the mapping and registry path in the Git-ignored local `profiles/` directory or outside the checkout. This example uses the synthetic profile name `example`. Run the following on each Mac, using its chosen profile name.
 
 ```bash
-profile_config="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles"
+profile_config="$PWD/profiles"
 profile=example
 umask 077
-mkdir -p "$profile_config/profiles/$profile"
+mkdir -p "$profile_config"
 fingerprint="$(./bin/dotfiles-profile fingerprint)" &&
   printf '%s\t%s\n' "$fingerprint" "$profile" >> "$profile_config/profile-map.tsv"
 
-# Populate this file with the packages for the selected workstation profile.
-touch "$profile_config/profiles/$profile/Brewfile"
+# Set the absolute path to your private Homebrew checkout.
+( set -o noclobber; printf '%s\n' /path/to/private/homebrew > "$profile_config/homebrew-registry" )
 ./bin/dotfiles-profile plan
 ./bin/dotfiles-profile status
 ./bin/dotfiles-profile exec -- sh -c 'printf "%s\n" "$DOTFILES_PROFILE"'
@@ -62,7 +62,9 @@ touch "$profile_config/profiles/$profile/Brewfile"
 
 The mapping uses one lowercase SHA-256 fingerprint and profile name per line, separated by a tab. Edit an existing row when reassigning a Mac. The map, machine fingerprints and profile package selections belong in local files or a private repository.
 
-Use absolute paths to load files from a different local checkout or directory.
+A checkout with `profiles/profile-map.tsv` uses that local directory. Otherwise, the installer looks in `${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles`. Put the absolute path to the private registry checkout in `homebrew-registry` next to the map. The installer loads `common/Brewfile` and `<profile>/Brewfile` directly from that checkout.
+
+Existing installations without `homebrew-registry` can still read a shared Brewfile next to the map and a per-profile Brewfile under the local profiles directory. The environment overrides below apply to either layout.
 
 | Variable | Override |
 | --- | --- |
@@ -71,6 +73,21 @@ Use absolute paths to load files from a different local checkout or directory.
 | `DOTFILES_BREW_PROFILES` | Directory containing `<profile>/Brewfile` for each profile |
 
 Run `./install --dry-run` to preview the full installer, or `./bin/dotfiles-profile plan` to inspect the Homebrew selection without preparing Dotbot. To apply only Homebrew, run `./.installer/install_mac.sh`. Status reports the selected profile and the last successful profile and revision. The revision is derived from the profile name and both manifest contents. A failed apply preserves the previous record in `${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/homebrew.tsv`. Correct the error and rerun the same command.
+
+## Kornik preview
+
+[Kornik](https://github.com/kornicameister/kornik) reads [kornik.toml](./kornik.toml) from this checkout. The manifest describes Homebrew, config links, Fish, Neovim, Git, and AI tooling as separate components.
+
+```bash
+kornik --repo "$PWD" profile
+kornik --repo "$PWD" plan
+kornik --repo "$PWD" sync --component homebrew
+kornik --repo "$PWD" apply --component files
+kornik --repo "$PWD" apply --component fish
+kornik --repo "$PWD" apply --component neovim
+```
+
+`sync --component homebrew` fast-forwards the configured registry when the checkout is clean. Use `upgrade --component homebrew` to apply package updates from the current registry checkout. Kornik preflights links and reports an existing destination that is owned by another checkout or is a regular file. The legacy `./install` entry point remains available while the two installers are checked on fresh and existing systems.
 
 ## Structure
 
@@ -86,7 +103,7 @@ Run `./install --dry-run` to preview the full installer, or `./bin/dotfiles-prof
 │   └── flake8             # Python linter config
 ├── git_template/          # Git hooks
 ├── ssh/                   # SSH configuration
-├── Brewfile               # Homebrew packages
+├── profiles/              # Local Git-ignored profile mapping and registry path
 ├── gitconfig              # Git configuration
 ├── gitignore              # Global gitignore
 └── install                # Installation script

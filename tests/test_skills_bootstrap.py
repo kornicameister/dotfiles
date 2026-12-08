@@ -49,6 +49,8 @@ def test_install_given_full_dry_run_should_leave_home_untouched(
     profile_map = tmp_path / "profile-map.tsv"
     fingerprint = hashlib.sha256(uuid.encode()).hexdigest()
     profile_map.write_text(f"{fingerprint}\texample\n")
+    base_manifest = tmp_path / "Brewfile"
+    base_manifest.write_text("# synthetic shared manifest\n")
     profile_manifest = tmp_path / "example" / "Brewfile"
     profile_manifest.parent.mkdir()
     profile_manifest.write_text("# synthetic profile\n")
@@ -56,7 +58,7 @@ def test_install_given_full_dry_run_should_leave_home_untouched(
         "HOME": str(home),
         "PATH": str(binaries) + os.pathsep + ENVIRONMENT["PATH"],
         "DOTFILES_PROFILE_MAP": str(profile_map),
-        "DOTFILES_BREW_BASE": str(REPOSITORY / "Brewfile"),
+        "DOTFILES_BREW_BASE": str(base_manifest),
         "DOTFILES_BREW_PROFILES": str(tmp_path),
         "XDG_STATE_HOME": str(tmp_path / "state"),
     }

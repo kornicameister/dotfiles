@@ -26,7 +26,12 @@ workstation_fingerprint() {
 resolve_profile() {
     local root="$1" fingerprint line key name
     local config="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles"
-    local mapping="${DOTFILES_PROFILE_MAP:-$config/profile-map.tsv}"
+    local mapping profiles_root="$config/profiles" manifest_config="$config"
+    if [[ -e "$root/profiles/profile-map.tsv" || -L "$root/profiles/profile-map.tsv" ]]; then
+        manifest_config="$root/profiles"
+        profiles_root="$root/profiles"
+    fi
+    mapping="${DOTFILES_PROFILE_MAP:-$manifest_config/profile-map.tsv}"
     local mapping_row=$'^([0-9a-f]{64})\t([a-z0-9][a-z0-9_-]*)$'
     selected_profile=
     fingerprint="$(workstation_fingerprint)" || return
@@ -54,8 +59,23 @@ resolve_profile() {
         return 1
     fi
 
-    base_brewfile="${DOTFILES_BREW_BASE:-$root/Brewfile}"
-    profile_brewfile="${DOTFILES_BREW_PROFILES:-$config/profiles}/$selected_profile/Brewfile"
+    local default_base="$manifest_config/Brewfile"
+    local registry manifest_registry="$manifest_config/homebrew-registry"
+    if [[ -e "$manifest_registry" || -L "$manifest_registry" ]]; then
+        if [[ ! -f "$manifest_registry" || ! -r "$manifest_registry" ]]; then
+            profile_error "Homebrew registry configuration must be a readable file at $manifest_registry."
+            return 1
+        fi
+        registry="$(cat "$manifest_registry")" || return
+        if [[ "$registry" != /* || "$registry" == *$'\n'* || ! -d "$registry" ]]; then
+            profile_error "Put one absolute path to the Homebrew registry checkout in $manifest_registry."
+            return 1
+        fi
+        default_base="$registry/common/Brewfile"
+        profiles_root="$registry"
+    fi
+    base_brewfile="${DOTFILES_BREW_BASE:-$default_base}"
+    profile_brewfile="${DOTFILES_BREW_PROFILES:-$profiles_root}/$selected_profile/Brewfile"
     profile_state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles"
     if [[ ! -f "$base_brewfile" || ! -r "$base_brewfile" ]]; then
         profile_error "Base Brewfile is missing or unreadable at $base_brewfile. Restore it or set DOTFILES_BREW_BASE."
