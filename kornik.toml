@@ -1,0 +1,101 @@
+[profile]
+kind = "dotfiles"
+
+[[components]]
+name = "homebrew"
+platform = "macos"
+requires_profile = true
+sync_profile_registry = true
+apply = [["./.installer/install_mac.sh"]]
+upgrade = [["./.installer/install_mac.sh", "--upgrade"]]
+
+[[components]]
+name = "files"
+source = "file://."
+clean = ["."]
+directories = [
+    { path = ".ssh", mode = 0o700 },
+    { path = ".ssh/config.d" },
+    { path = ".local", mode = 0o700 },
+    { path = ".local/share/fonts" },
+    { path = ".local/bin" },
+    { path = ".cache" },
+    { path = ".config", mode = 0o750 },
+    { path = ".gnupg", mode = 0o700 },
+]
+links = [
+    { source = ".", target = ".dotfiles" },
+    { source = "ssh/config", target = ".ssh/config" },
+    { source = "fzf.settings", target = ".fzf.settings" },
+    { source = "npmrc.sh", target = ".npmrc.sh" },
+    { source = ".pdbrc", target = ".pdbrc" },
+    { source = "gpg-agent.conf", target = ".gnupg/gpg-agent.conf" },
+    { source = "myclirc", target = ".myclirc" },
+    { source = "config/cship.toml", target = ".config/cship.toml" },
+    { source = "config/flake8", target = ".config/flake8" },
+    { source = "config/ghostty", target = ".config/ghostty" },
+    { source = "config/mypy", target = ".config/mypy" },
+    { source = "config/yapf", target = ".config/yapf" },
+]
+link_children = [
+    { source = "bin", target = ".local/bin" },
+    { source = "ssh/config.d", target = ".ssh/config.d" },
+]
+
+[[components]]
+name = "ghostty-macos"
+platform = "macos"
+links = [
+    { source = "config/ghostty", target = "Library/Application Support/com.mitchellh.ghostty/config" },
+]
+
+[[components]]
+name = "fish"
+source = "git+https://github.com/kornicameister/dotfiles.fish.git#master"
+links = [{ source = ".", target = ".config/fish" }]
+verify = [["./.installer/kornik-component.sh", "fish-verify"]]
+
+[[components]]
+name = "neovim"
+source = "git+https://github.com/kornicameister/nvim.git#master"
+verify = [["./.installer/kornik-component.sh", "neovim-verify"]]
+links = [
+    { source = ".", target = ".config/nvim" },
+    { source = "gitconfig-nvim-plugins", target = ".gitconfig-nvim-plugins", optional = true },
+]
+apply = [["./.installer/kornik-component.sh", "neovim-restore"]]
+upgrade = [["./.installer/kornik-component.sh", "neovim-restore"]]
+
+[[components]]
+name = "git"
+links = [
+    { source = "gitconfig", target = ".gitconfig" },
+    { source = "gitignore", target = ".gitignore" },
+    { source = "gitattributes", target = ".gitattributes" },
+    { source = "git_template", target = ".git_template" },
+]
+apply = [["./.installer/git.sh"]]
+
+[[components]]
+name = "ai-config"
+directories = [{ path = ".claude" }, { path = ".codex" }]
+links = [
+    { source = "claude/agents", target = ".claude/agents" },
+    { source = "claude/CLAUDE.md", target = ".claude/CLAUDE.md" },
+    { source = "claude/rules", target = ".claude/rules" },
+    { source = "codex/AGENTS.md", target = ".codex/AGENTS.md" },
+]
+apply = [["./install", "--prepare-ai-configuration"]]
+
+[[components]]
+name = "ai-skills"
+apply = [["./install", "--prepare-skills"]]
+upgrade = [["./install", "--prepare-skills"]]
+
+[[components]]
+name = "runtime-tools"
+apply = [["./.installer/kornik-component.sh", "runtime-tools"]]
+upgrade = [
+    ["gem", "update", "sqlint", "neovim"],
+    ["uv", "tool", "upgrade", "coverage", "cfn-lint", "pyinfra", "wakatime", "black", "yamllint", "httpie", "awsume", "flake8"],
+]

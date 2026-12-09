@@ -1,0 +1,25 @@
+name: Workstation profiles
+
+on:
+  push:
+    paths:
+      - .github/workflows/workstation-profiles.yml
+      - .installer/install_mac.sh
+      - .installer/profile.sh
+      - bin/dotfiles-profile
+      - install
+      - README.md
+      - tests/test_workstation_profiles.sh
+
+permissions:
+  contents: read
+
+jobs:
+  profiles:
+    strategy:
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/test_workstation_profiles.sh
