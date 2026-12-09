@@ -64,6 +64,8 @@ The mapping uses one lowercase SHA-256 fingerprint and profile name per line, se
 
 A checkout with `profiles/profile-map.tsv` uses that local directory. Otherwise, the installer looks in `${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles`. Put the absolute path to the private registry checkout in `homebrew-registry` next to the map. The installer loads `common/Brewfile` and `<profile>/Brewfile` directly from that checkout.
 
+To skip casks for a single profile, put their names on one space-separated line in `<profile>/cask-skip`, next to that profile's Brewfile. The installer skips those casks in both Brewfiles and keeps any existing `HOMEBREW_BUNDLE_CASK_SKIP` exclusions.
+
 Existing installations without `homebrew-registry` can still read a shared Brewfile next to the map and a per-profile Brewfile under the local profiles directory. The environment overrides below apply to either layout.
 
 | Variable | Override |

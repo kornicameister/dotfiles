@@ -23,7 +23,7 @@ _apply_homebrew_packages() (
     local action="$1"
     resolve_profile "$mac_installer_root" || return
 
-    local revision applied_revision temporary=
+    local revision applied_revision profile_cask_skips applied_cask_skips temporary=
     local bundle_options=()
     umask 077
     mkdir -p "$profile_state_dir" || return
@@ -38,9 +38,13 @@ _apply_homebrew_packages() (
         profile_error "Homebrew state must be a regular file at $profile_state_dir/homebrew.tsv."
         return 1
     fi
-    revision="$(profile_revision)" || return
+    profile_cask_skips="$(read_profile_cask_skips)" || return
+    revision="$(profile_revision "$profile_cask_skips")" || return
     export DOTFILES_PROFILE="$selected_profile"
     export HOMEBREW_NO_INSTALL_CLEANUP=1
+    if [[ -n "$profile_cask_skips" ]]; then
+        export HOMEBREW_BUNDLE_CASK_SKIP="${HOMEBREW_BUNDLE_CASK_SKIP:+$HOMEBREW_BUNDLE_CASK_SKIP }$profile_cask_skips"
+    fi
     _install_brew || return
     if [[ "$action" == upgrade ]]; then
         unset HOMEBREW_BUNDLE_NO_UPGRADE
@@ -53,9 +57,10 @@ _apply_homebrew_packages() (
         brew bundle install "${bundle_options[@]}" "--file=$manifest" || return
     done
 
-    applied_revision="$(profile_revision)" || return
+    applied_cask_skips="$(read_profile_cask_skips)" || return
+    applied_revision="$(profile_revision "$applied_cask_skips")" || return
     if [[ "$applied_revision" != "$revision" ]]; then
-        profile_error 'A manifest changed during installation. Retry to record the applied revision.'
+        profile_error 'A manifest or cask exclusion list changed during installation. Retry to record the applied revision.'
         return 1
     fi
     temporary="$(mktemp "$profile_state_dir/homebrew.XXXXXX")" || return

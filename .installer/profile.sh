@@ -91,11 +91,33 @@ profile_selection() {
     printf 'profile\t%s\nbase_brewfile\t%s\nprofile_brewfile\t%s\n' "$selected_profile" "$base_brewfile" "$profile_brewfile"
 }
 
+read_profile_cask_skips() {
+    local exclusions_file="${profile_brewfile%/*}/cask-skip" exclusions
+    local token='[a-z0-9][a-z0-9+._@-]*'
+    local cask_list="^$token( $token)*$"
+    [[ -e "$exclusions_file" || -L "$exclusions_file" ]] || return 0
+    if [[ ! -f "$exclusions_file" || ! -r "$exclusions_file" ]]; then
+        profile_error "Cask exclusions must be a readable file at $exclusions_file."
+        return 1
+    fi
+    exclusions="$(cat "$exclusions_file")" || return
+    if [[ -n "$exclusions" && ! "$exclusions" =~ $cask_list ]]; then
+        profile_error "Use one space-separated line of cask names in $exclusions_file."
+        return 1
+    fi
+    printf '%s' "$exclusions"
+}
+
 profile_revision() {
-    local base_revision profile_manifest_revision
+    local cask_skips="$1" base_revision profile_manifest_revision
     base_revision="$(profile_hash < "$base_brewfile")" || return
     profile_manifest_revision="$(profile_hash < "$profile_brewfile")" || return
-    printf '%s\n%s\n%s\n' "$selected_profile" "$base_revision" "$profile_manifest_revision" | profile_hash
+    {
+        printf '%s\n%s\n%s\n' "$selected_profile" "$base_revision" "$profile_manifest_revision"
+        if [[ -n "$cask_skips" ]]; then
+            printf '%s\n' "$cask_skips"
+        fi
+    } | profile_hash
 }
 
 profile_status() {

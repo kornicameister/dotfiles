@@ -27,6 +27,9 @@ STUB
 cat > "$fixture/bin/brew" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\t%s\t%s\t%s\n' "${DOTFILES_PROFILE:-}" "$1" "$2" "${4:-${3:-}}" >> "$BREW_CALLS"
+if [[ "$1" == bundle && "$2" == install ]]; then
+    printf '%s\t%s\n' "${DOTFILES_PROFILE:-}" "${HOMEBREW_BUNDLE_CASK_SKIP:-}" >> "$BREW_CALLS.skips"
+fi
 [[ -z "${FAIL_MANIFEST:-}" || "${4:-}" != "$FAIL_MANIFEST" ]]
 STUB
 cat > "$fixture/bin/uname" <<'STUB'
@@ -138,3 +141,29 @@ if "$project/.installer/install_mac.sh" > "$fixture/error" 2>&1; then
 fi
 grep -F 'absolute path' "$fixture/error"
 assert_equal "$calls" "$(cat "$BREW_CALLS")"
+
+printf '%s\n' "$registry" > "$project/profiles/homebrew-registry"
+printf 'fixture-cask second-cask\n' > "$registry/project-only/cask-skip"
+HOMEBREW_BUNDLE_CASK_SKIP=local-cask "$project/.installer/install_mac.sh"
+assert_equal $'project-only\tlocal-cask fixture-cask second-cask\nproject-only\tlocal-cask fixture-cask second-cask' \
+    "$(tail -n 2 "$BREW_CALLS.skips")"
+registry_status="$("$project/bin/dotfiles-profile" status)"
+
+printf 'changed-cask\n' > "$registry/project-only/cask-skip"
+env -u HOMEBREW_BUNDLE_CASK_SKIP "$project/.installer/install_mac.sh"
+assert_equal $'project-only\tchanged-cask\nproject-only\tchanged-cask' "$(tail -n 2 "$BREW_CALLS.skips")"
+changed_status="$("$project/bin/dotfiles-profile" status)"
+[[ "$changed_status" != "$registry_status" ]]
+
+calls="$(cat "$BREW_CALLS")"
+printf 'invalid!\n' > "$registry/project-only/cask-skip"
+if "$project/.installer/install_mac.sh" > "$fixture/error" 2>&1; then
+    echo 'Expected invalid cask exclusions to stop apply' >&2
+    exit 1
+fi
+grep -F 'cask-skip' "$fixture/error"
+assert_equal "$calls" "$(cat "$BREW_CALLS")"
+assert_equal "$changed_status" "$("$project/bin/dotfiles-profile" status)"
+
+env -u HOMEBREW_BUNDLE_CASK_SKIP "$root/.installer/install_mac.sh"
+assert_equal $'alpha\t\nalpha\t' "$(tail -n 2 "$BREW_CALLS.skips")"
