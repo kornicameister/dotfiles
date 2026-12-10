@@ -55,6 +55,11 @@ Inspect the actual available skills first. If `tester` is not yet installed, use
 the available testing guidance, report the missing skill when relevant and do not
 install or update skills as an incidental action.
 
+## Test output
+
+For verbose test output, prefer explicit `rtk test <command>` when RTK is
+available. Use native output if filtering hides a needed diagnostic.
+
 ## Documentation
 
 Use `~/dev/my-skills` as the development path for `~/.local/share/kornicameister/skills`. These paths share one checkout, including the Git branch, index and commits. Do not create another clone or worktree or move the managed checkout. Preserve correct absolute or relative aliases and stop on conflicts. Dirty checkouts block installation; clean checkouts may return to the locked commit. Removing only the alias leaves the checkout intact.

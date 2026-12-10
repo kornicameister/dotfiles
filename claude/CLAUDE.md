@@ -91,6 +91,11 @@ Inspect the actual available skills first. If `tester` is not yet installed, use
 the available testing guidance, report the missing skill when relevant and do not
 install or update skills as an incidental action.
 
+## Test output
+
+For verbose test output, prefer explicit `rtk test <command>` when RTK is
+available. Use native output if filtering hides a needed diagnostic.
+
 # graphify
 - **graphify** (`~/.claude/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`
 When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.

@@ -83,6 +83,7 @@ brew "cloc"
 brew "efm-langserver"
 brew "neovim", args: ['HEAD']
 brew "tree-sitter-cli"
+brew "rtk-ai/tap/rtk-oss", trusted: true
 cask "visual-studio-code"
 cask "stablyai/orca/orca"
 
