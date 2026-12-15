@@ -1,6 +1,6 @@
 {
   "schema": 1,
   "repository": "git@github.com:kornicameister/skills.git",
-  "commit": "547eb9a05220069e0e3adb6a63152278ee619054",
+  "commit": "aa84a34e10e0250964fc29959498efb3cf261b2e",
   "runner": "tsx@4.23.15"
 }
